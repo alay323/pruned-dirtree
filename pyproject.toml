@@ -1,0 +1,11 @@
+[project]
+name = 'pruned-dirtree'
+version = '0.1.0'
+description = 'Print a directory tree with depth, size, and ignore filters.'
+authors = [{ name = 'O. Wallace' }]
+requires-python = '>=3.10'
+readme = 'README.md'
+license = { text = 'MIT' }
+
+[project.scripts]
+dirtree = 'dirtree:main'
