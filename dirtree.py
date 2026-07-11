@@ -1,9 +1,11 @@
 '''Print a pruned directory tree using a small dataclass model.'''
 from __future__ import annotations
 
+import argparse
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterator
+from typing import Iterator, Sequence
 
 DEFAULT_IGNORES: tuple[str, ...] = ('.git', 'node_modules', '__pycache__', '.venv')
 SIZE_UNITS = ('B', 'KB', 'MB', 'GB')
@@ -103,3 +105,48 @@ def render(entry: TreeEntry, show_size: bool = True) -> Iterator[str]:
     yield f'{indent}{label}'
     for child in entry.children:
         yield from render(child, show_size=show_size)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog='dirtree',
+        description='Print a directory tree with depth and size limits.',
+    )
+    parser.add_argument('root', nargs='?', default='.', help='directory to scan')
+    parser.add_argument('--depth', type=int, default=3, help='maximum depth to scan')
+    parser.add_argument('--ignore', default=','.join(DEFAULT_IGNORES), help='comma separated names to skip')
+    parser.add_argument('--max-size', type=int, default=None, help='skip files larger than this many bytes')
+    parser.add_argument('--no-size', action='store_true', help='hide file sizes')
+    return parser
+
+
+def run(args: argparse.Namespace) -> int:
+    if args.depth < 0:
+        print('dirtree: depth must be zero or greater', file=sys.stderr)
+        return 2
+    if args.max_size is not None and args.max_size < 0:
+        print('dirtree: max-size must be zero or greater', file=sys.stderr)
+        return 2
+    root = Path(args.root)
+    limits = Limits(
+        depth=args.depth,
+        max_size=args.max_size,
+        ignores=parse_ignore(args.ignore),
+    )
+    entry = scan(root, limits)
+    if entry is None:
+        print(f'dirtree: cannot read {root}', file=sys.stderr)
+        return 1
+    for line in render(entry, show_size=not args.no_size):
+        print(line)
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return run(args)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
